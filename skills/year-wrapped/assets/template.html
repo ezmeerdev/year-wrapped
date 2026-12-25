@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<meta name="claude:search" content="An animated year-in-review told as story cards with an original synth soundtrack. Tap to start, tap the sides to move, hold to pause.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#000;height:100dvh;display:flex;justify-content:center;overflow:hidden}
+#stage{position:relative;width:min(100%,56.25dvh);min-width:min(100%,360px);height:100%;overflow:hidden;background:var(--bg,#111);color:var(--fg,#fff);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#bars{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:4px;z-index:3}
+#bars i{flex:1;height:4px;border-radius:2px;background:color-mix(in srgb,currentColor 28%,transparent);overflow:hidden}
+#bars b{display:block;height:100%;width:100%;background:currentColor;transform-origin:left;transform:scaleX(0)}
+#card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:22px;padding:60px 28px 90px;z-index:1}
+small{font-size:15px;font-weight:800;animation:rise .5s both}
+h1{font-size:clamp(52px,15vw,90px);line-height:.95;letter-spacing:-.04em;font-weight:900}
+h1.long{font-size:clamp(40px,11vw,64px)}
+h1 span{display:inline-block;animation:slam .7s cubic-bezier(.2,1.6,.3,1) both}
+p,li{font-size:21px;line-height:1.4;animation:rise .6s both}
+ul{list-style:none;display:flex;flex-direction:column;gap:14px}
+li{padding:12px 16px;border-radius:14px;background:color-mix(in srgb,var(--bg) 80%,var(--fg))}
+#wipe{position:absolute;inset:0;background:var(--fg);z-index:2;pointer-events:none;transform:translateY(101%)}
+#wipe.go{animation:wipe .5s ease-out}
+.ctl{position:absolute;bottom:18px;right:18px;z-index:4;display:flex;gap:10px}
+button{border:0;border-radius:30px;background:#fff;color:#000;font:800 15px system-ui;padding:12px 18px;box-shadow:0 2px 10px #0005;cursor:pointer}
+#start{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#0007}
+#start[hidden]{display:none}#start button{font-size:20px;padding:18px 30px;animation:pulse 1.2s infinite}
+@keyframes slam{from{opacity:0;transform:translateY(60px) rotate(8deg) scale(1.5)}}
+@keyframes rise{from{opacity:0;transform:translateY(26px)}}
+@keyframes wipe{from{transform:translateY(0)}to{transform:translateY(-101%)}}
+@keyframes pulse{50%{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<main id="stage">
+<canvas></canvas><div id="bars"></div><div id="card" aria-live="polite"></div><div id="wipe"></div>
+<div class="ctl"><button id="mute">Sound on</button><button id="pause">Pause</button></div>
+<div id="start"><button>▶ Play my Wrapped</button></div>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent),C=D.cards,DUR=6000;
+const $=s=>document.querySelector(s),stage=$('#stage'),card=$('#card'),cv=$('canvas'),g=cv.getContext('2d');
+const pal=[["#3b1d8f","#ffd84d"],["#ff5c39","#1b0b05"],["#0b1a2e","#f6e7c1"],["#c8f135","#14210a"],["#0f6e6a","#eafff9"],["#ff9ecb","#3a0a22"],["#ffd84d","#231a00"],["#111111","#ffffff"]];
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let i=0,t=0,last=0,playing=false,muted=false,ac,master,timer,step=0,next=0;
+$('#bars').innerHTML=C.map(()=>'<i><b></b></i>').join('');
+function el(tag,text,delay){const e=document.createElement(tag);if(text!=null)e.textContent=text;e.style.animationDelay=delay+'s';return e}
+function show(n){
+ i=Math.max(0,Math.min(C.length-1,n));t=0;const c=C[i],[bg,fg]=pal[i%pal.length];
+ stage.style.setProperty('--bg',bg);stage.style.setProperty('--fg',fg);
+ card.replaceChildren(el('small',c.kicker,.1));
+ const h=el('h1',null,0);if(c.headline.length>14)h.className='long';
+ c.headline.split(' ').forEach((w,k)=>{h.append(el('span',w,.2+k*.14),' ')});card.append(h);
+ if(c.body)card.append(el('p',c.body,.7));
+ if(c.list){const u=el('ul',null,0);c.list.forEach((x,k)=>u.append(el('li',x,.6+k*.2)));card.append(u)}
+ const w=$('#wipe');w.classList.remove('go');void w.offsetWidth;if(!calm&&playing)w.classList.add('go');
+ document.querySelectorAll('#bars b').forEach((b,k)=>b.style.transform=`scaleX(${k<i?1:0})`);
+}
+function draw(ms){
+ const d=Math.min(50,ms-last);last=ms;
+ const r=devicePixelRatio||1,W=stage.clientWidth,H=stage.clientHeight;
+ if(cv.width!==W*r){cv.width=W*r;cv.height=H*r}
+ g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
+ const s=calm?0:ms/1000,beat=playing&&!calm?Math.pow(1-(s*112/60%1),3):0;
+ g.strokeStyle=g.fillStyle=pal[i%pal.length][1];g.globalAlpha=.16;g.lineWidth=16;
+ const kind=i%3;
+ if(kind===0)for(let k=0;k<6;k++){g.beginPath();g.arc(W,H*.12,((k*70+s*40)%420)+beat*12,0,7);g.stroke()}
+ if(kind===1)for(let k=0;k<9;k++){g.beginPath();for(let x=0;x<=W;x+=12){const y=H*.82+k*22+Math.sin(x/50+s*2+k*.6)*(14+beat*14);x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+ if(kind===2)for(let k=0;k<14;k++){g.save();g.translate((k*97)%W,(H-((s*(30+k*7)+k*131)%(H+80)))+40);g.rotate(s+k);const z=16+(k%4)*9+beat*8;g.fillRect(-z/2,-z/2,z,z);g.restore()}
+ g.globalAlpha=1;
+ if(playing){t+=d;const b=document.querySelectorAll('#bars b')[i];b.style.transform=`scaleX(${Math.min(1,t/DUR)})`;
+  if(t>=DUR){if(i<C.length-1)show(i+1);else setPlaying(false,true)}}
+ requestAnimationFrame(draw);
+}
+/* Original soundtrack, synthesised live: no audio files, no licensed music. */
+const hz=n=>440*Math.pow(2,(n-69)/12),SPB=60/112/4;
+const chords=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
+function tone(ctx,out,type,f,at,len,vol,slide){const o=ctx.createOscillator(),a=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,at);if(slide)o.frequency.exponentialRampToValueAtTime(slide,at+len);a.gain.setValueAtTime(.0001,at);a.gain.exponentialRampToValueAtTime(vol,at+.008);a.gain.exponentialRampToValueAtTime(.0001,at+len);o.connect(a).connect(out);o.start(at);o.stop(at+len+.02)}
+function play16(ctx,out,n,at){
+ const ch=chords[Math.floor(n/16)%4],s=n%16;
+ if(s%4===0)tone(ctx,out,'sine',140,at,.22,.8,45);
+ if(s%4===2)tone(ctx,out,'square',7000,at,.04,.05);
+ if(s===4||s===12)tone(ctx,out,'triangle',230,at,.13,.35,110);
+ if([0,3,6,10,14].includes(s))tone(ctx,out,'sawtooth',hz(ch[0]-24),at,.18,.16);
+ if(s===0)ch.forEach(m=>tone(ctx,out,'triangle',hz(m),at,SPB*15,.07));
+ if(n>=32&&s%2===0)tone(ctx,out,'square',hz(ch[(s/2)%3]+12+(s>=8?12:0)),at,.12,.05);
+}
+function schedule(){while(next<ac.currentTime+.15){play16(ac,master,step++,next);next+=SPB}}
+function audio(on){
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+ if(!ac){ac=new AC();master=ac.createGain();master.gain.value=.5;master.connect(ac.destination)}
+ clearInterval(timer);
+ if(on&&!muted){ac.resume();next=ac.currentTime+.05;timer=setInterval(schedule,40)}else ac.suspend();
+}
+function setPlaying(p,ended){playing=p;$('#pause').textContent=ended?'Replay':p?'Pause':'Play';try{audio(p)}catch(e){}}
+$('#start button').onclick=()=>{$('#start').hidden=true;setPlaying(true);show(0)};
+$('#pause').onclick=()=>{if(!playing&&i===C.length-1&&t>=DUR)show(0);setPlaying(!playing)};
+$('#mute').onclick=()=>{muted=!muted;$('#mute').textContent=muted?'Sound off':'Sound on';audio(playing)};
+let down=0,was=false;
+card.onpointerdown=()=>{down=performance.now();was=playing;if(was)setPlaying(false)};
+card.onpointercancel=()=>{if(was)setPlaying(true)};
+card.onpointerup=e=>{if(was)setPlaying(true);if(performance.now()-down<300){const r=stage.getBoundingClientRect();show(i+(e.clientX-r.left<r.width/3?-1:1))}};
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')show(i+1);if(e.key==='ArrowLeft')show(i-1)});
+window.claude?.hot?.snapshot(()=>({i}));
+const boot=d=>{show(d?.i|0);requestAnimationFrame(draw)};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+</script></body></html>
